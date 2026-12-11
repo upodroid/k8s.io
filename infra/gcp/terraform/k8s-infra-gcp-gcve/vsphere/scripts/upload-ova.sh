@@ -35,12 +35,18 @@ function checkIfExists() {
 function downloadAndConcatenate() {
     NAME="$(echo "${1}" | tr '/' ' ' | awk '{print $NF}' | sed 's/\.ova.*/\.ova/')"
     SHA256SUM="$(curl -L -s "$(echo "${1}" | awk '{print $1}' | sed -E -e 's/\.ova(|-part-[a-z]+).*/.ova.sha256/')")"
+    # Parts are appended, so start from an empty file.
+    rm -f "${NAME}"
     # shellcheck disable=SC2068
     for dl in ${@}; do
         echo "Downloading ${NAME} via $dl"
-        curl -L "$dl" >> "${NAME}"
+        curl -L --fail "$dl" >> "${NAME}" || return 1
     done
-    echo "${SHA256SUM} ${NAME}" | sha256sum --check --status || echo "ERROR: sha256sum for ${NAME} is invalid!"
+    # Never import an image that does not match its checksum.
+    if ! echo "${SHA256SUM} ${NAME}" | sha256sum --check --status; then
+        echo "ERROR: sha256sum for ${NAME} is invalid!"
+        return 1
+    fi
 }
 
 # importOVA imports an ova to vCenter as template (including a snapshot for linked clones) and to the content library
@@ -76,5 +82,5 @@ OVA_TEMPLATE_NAME=${OVA_NAME%.ova}
 
 checkIfExists "${OVA_TEMPLATE_NAME}" || exit 1
 # shellcheck disable=SC2068
-downloadAndConcatenate $@
+downloadAndConcatenate $@ || exit 1
 importOVA "${OVA_PATH}"

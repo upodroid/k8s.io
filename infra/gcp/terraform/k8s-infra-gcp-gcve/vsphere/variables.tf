@@ -21,7 +21,8 @@ variable "vsphere_user" {
 }
 
 variable "vsphere_password" {
-  type = string
+  type      = string
+  sensitive = true
 }
 
 variable "vsphere_server" {
@@ -34,7 +35,8 @@ variable "nsxt_user" {
 }
 
 variable "nsxt_password" {
-  type = string
+  type      = string
+  sensitive = true
 }
 
 

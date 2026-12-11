@@ -88,6 +88,11 @@ resource "google_storage_bucket" "audit-logs-gcs" {
   storage_class = "REGIONAL"
   location      = "us-central1"
 
+  // This bucket holds access logs with client IPs: access is granted through
+  // IAM only and it can never be made public.
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+
   lifecycle_rule {
     action {
       type = "Delete"
