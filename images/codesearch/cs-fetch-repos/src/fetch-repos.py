@@ -53,7 +53,7 @@ def fetch_repos():
         page = 0
         while True:
             page += 1
-            resp = requests.get(url= "https://api.github.com/orgs/" + repo + "/repos?per_page=100&page=" + str(page))
+            resp = requests.get(url= "https://api.github.com/orgs/" + repo + "/repos?per_page=100&page=" + str(page), timeout=30)
             data = resp.json()
             if len(data) == 0:
                 break

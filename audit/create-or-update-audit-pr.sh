@@ -84,7 +84,7 @@ function cleanup() {
     echo ""
     echo "trapped EXIT, cleaning up ..."
     echo "Removing fork remote '${FORK_REMOTE_NAME}' ..."
-    git remote rm fork
+    git remote rm "${FORK_REMOTE_NAME}"
     echo "Done cleaning up"
 }
 
@@ -103,7 +103,8 @@ function ensure_dependencies() {
     # setup the fork remote
     # TODO: ideally we would use ssh to push instead; storing the token in the
     #       url means we need to avoid leaking the remote url
-    if git remote get-url "${FORK_REMOTE_NAME}" 2>/dev/null; then
+    # NB: do not print the url, an existing remote may already contain a token
+    if git remote get-url "${FORK_REMOTE_NAME}" >/dev/null 2>&1; then
         git remote set-url "${FORK_REMOTE_NAME}" "${fork_private_url}"
     else
         git remote add "${FORK_REMOTE_NAME}" "${fork_private_url}"

@@ -431,6 +431,9 @@ function audit_gcp_project_service() {
                 --format=json | format_gcloud_json \
             | jq -r 'map("\(.displayName) \(.)")[]' \
             | while read -r name json; do \
+                # displayName is free-form text set in the audited project:
+                # do not let it choose a path outside of dashboards_dir
+                name="${name//\//_}"
                 echo "dashboard: ${name}"
                 echo "${json}" \
                 > "${dashboards_dir}/${name}.json"

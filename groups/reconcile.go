@@ -443,7 +443,12 @@ func (rc *RestrictionsConfig) Load(path string) error {
 func (gc *GroupsConfig) Load(rootDir string, restrictions *RestrictionsConfig) error {
 	log.Printf("reading groups.yaml files recursively at %s", rootDir)
 
-	return filepath.Walk(rootDir, func(path string, info os.FileInfo, _ error) error {
+	return filepath.Walk(rootDir, func(path string, info os.FileInfo, walkErr error) error {
+		// A directory that cannot be read must fail the run: skipping it would
+		// make its groups look like they were removed from the config.
+		if walkErr != nil {
+			return fmt.Errorf("error walking %s: %w", path, walkErr)
+		}
 		if filepath.Base(path) == "groups.yaml" {
 			cleanPath := strings.Trim(strings.TrimPrefix(path, rootDir), string(filepath.Separator))
 			log.Printf("groups: %s", cleanPath)
