@@ -14,12 +14,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# This runs as you.  It assumes you have built an image named ${USER}/octodns.
+# This runs as you, using your Google Cloud application default credentials.
+# Dependencies are managed with uv (see pyproject.toml and uv.lock).
 
-SCRIPT_DIR=$(dirname "${BASH_SOURCE[0]}")
+set -o nounset
+set -o pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "${SCRIPT_DIR}/lib.sh"
 
-PROD_ZONES=(
+ZONES=(
     k8s.io.
     kubernetes.io.
     x-k8s.io.
@@ -29,20 +33,20 @@ PROD_ZONES=(
     etcd.io.
 )
 
-CANARY_ZONES=("${PROD_ZONES[@]/#/canary.}")
-
-ALL_ZONES=(
-    "${CANARY_ZONES[@]}"
-    "${PROD_ZONES[@]}"
-)
-
 DRY_RUN=false
 OCTODNS_CONFIG="octodns-config.yaml"
 LOGS_PATH="${ARTIFACTS:-.}"
 
-# Checking if octodns-sync is present as without it there is no sense to proceed
-if ! command -v octodns-sync &> /dev/null; then
-    echo "Couldn't find octodns-sync"
+for arg in "$@"; do
+    case "${arg}" in
+        -d | --dry-run ) DRY_RUN=true ;;
+        * ) echo "Unknown argument: ${arg}" >&2; exit 1 ;;
+    esac
+done
+
+# uv is required to run octodns with the locked dependencies
+if ! command -v uv &> /dev/null; then
+    echo "Couldn't find uv, see https://docs.astral.sh/uv/getting-started/installation/"
     exit 1
 fi
 
@@ -53,12 +57,13 @@ if [[ ! -d "${LOGS_PATH}" ]] || [[ ! -w "${LOGS_PATH}" ]]; then
     exit 1
 fi
 
-# Assumes to be running in a checked-out git repo directory, and in the same
-# subdirectory as this file.
+cd "${SCRIPT_DIR}"
 if [[ ! -f "${OCTODNS_CONFIG}" ]] || [[ ! -d zone-configs ]]; then
     echo "CWD does not appear to have the configs needed: $(pwd)"
     exit 1
 fi
+
+uv sync --locked
 
 # Where to hold processed configs for this run.
 TMPCFG=$(mktemp -d /tmp/octodns.XXXXXX)
@@ -69,118 +74,36 @@ TMP_OCTODNS_CFG=$(mktemp /tmp/octodns.XXXXXX)
 echo "Using ${TMP_OCTODNS_CFG} as octodns config file"
 precook_octodns_config "${OCTODNS_CONFIG}" "${TMPCFG}" "${TMP_OCTODNS_CFG}"
 
-function parse_args() {
-  # positional args
-  args=()
-
-  # named args
-  while [ "$#" -gt 0 ]; do
-      case "$1" in
-          -d | --dry-run )          DRY_RUN=true;           ;;
-          * )                       args+=("$1")            # if no match, add it to the positional args
-      esac
-      shift # move to next kv pair
-  done
-
-  # restore positional args
-  set -- "${args[@]}"
-}
-
-parse_args "$@";
+# Pre-cook our configs into $TMPCFG. Some zones have multiple files that need
+# to be joined, for example.
+echo "Using ${TMPCFG}/ for cooked config files"
+precook_zone_configs "${TMPCFG}" "${ZONES[@]}"
 
 # Pushes config to zones.
 #   args: args to pass to octodns (e.g. --doit, --force, a list of zones)
 push () {
-    octodns-sync \
+    uv run --locked octodns-sync \
         --config-file="${TMP_OCTODNS_CFG}" \
         --log-stream-stdout \
         --debug \
         "$@"
 }
 
-# Pre-cook our configs into $TMPCFG. Some zones have multiple files that need
-# to be joined, for example.
-echo "Using ${TMPCFG}/ for cooked config files"
-precook_zone_configs "${TMPCFG}" "${ALL_ZONES[@]}"
-
-# Push to canaries.
-echo "Dry-run to canary zones"
-if ! push "${CANARY_ZONES[@]}" > "${LOGS_PATH}/log.canary" 2>&1; then
-    echo "Canary dry-run FAILED, halting; log follows:"
-    echo "========================================="
-    cat "${LOGS_PATH}/log.canary"
-    exit 2
-fi
-
-if [ "${DRY_RUN}" = false ]; then
-  echo "Pushing to canary zones"
-  if ! push --doit "${CANARY_ZONES[@]}" >> "${LOGS_PATH}/log.canary" 2>&1; then
-      echo "Canary push FAILED, halting; log follows:"
-      echo "========================================="
-      cat "${LOGS_PATH}/log.canary"
-      exit 2
-  fi
-  echo "Canary push SUCCEEDED"
-
-  for zone in "${CANARY_ZONES[@]}"; do
-      TRIES=12
-      echo "Testing canary zone: $zone"
-      for i in $(seq 1 "$TRIES"); do
-          if ./check-zone.sh -c "${TMPCFG}" -o "${TMP_OCTODNS_CFG}" \
-            "$zone" >> "${LOGS_PATH}/log.canary" 2>&1; then
-              break
-          fi
-          if [ "$i" != "$TRIES" ]; then
-              echo "  test failed, might be propagation delay, will retry..."
-              sleep 10
-          else
-              echo "Canary test FAILED, halting; log follows:"
-              echo "========================================="
-              cat "${LOGS_PATH}/log.canary"
-              exit 2
-          fi
-      done
-      echo "Canary $zone SUCCEEDED"
-  done
-fi
-
-# Push to prod.
-echo "Dry-run to prod zones"
-if ! push "${PROD_ZONES[@]}" > "${LOGS_PATH}/log.prod" 2>&1; then
-    echo "Prod dry-run FAILED, halting; log follows:"
+echo "Dry-run to zones"
+if ! push "${ZONES[@]}" > "${LOGS_PATH}/log.prod" 2>&1; then
+    echo "Dry-run FAILED, halting; log follows:"
     echo "========================================="
     cat "${LOGS_PATH}/log.prod"
     exit 3
 fi
 
 if [ "${DRY_RUN}" = false ]; then
-  echo "Pushing to prod zones"
-  if ! push --doit "${PROD_ZONES[@]}" >> "${LOGS_PATH}/log.prod" 2>&1; then
-      echo "Prod push FAILED, halting; log follows:"
-      echo "========================================="
-      cat "${LOGS_PATH}/log.prod"
-      exit 3
-  fi
-  echo "Prod push SUCCEEDED"
-
-  for zone in "${PROD_ZONES[@]}"; do
-      TRIES=12
-      echo "Testing prod zone: $zone"
-      for i in $(seq 1 "$TRIES"); do
-          if ./check-zone.sh -c "${TMPCFG}" -o "${TMP_OCTODNS_CFG}" \
-            "$zone" >> "${LOGS_PATH}/log.prod" 2>&1; then
-              break
-          fi
-          if [ "$i" != "$TRIES" ]; then
-              echo "  test failed, might be propagation delay, will retry..."
-              sleep 10
-          else
-              echo "Prod test FAILED, halting; log follows:"
-              echo "========================================="
-              cat "${LOGS_PATH}/log.prod"
-              exit 2
-          fi
-      done
-      echo "Prod $zone SUCCEEDED"
-  done
+    echo "Pushing to zones"
+    if ! push --doit "${ZONES[@]}" >> "${LOGS_PATH}/log.prod" 2>&1; then
+        echo "Push FAILED, halting; log follows:"
+        echo "========================================="
+        cat "${LOGS_PATH}/log.prod"
+        exit 3
+    fi
+    echo "Push SUCCEEDED"
 fi

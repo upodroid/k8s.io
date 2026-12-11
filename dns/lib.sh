@@ -76,14 +76,21 @@ precook_octodns_config_validate() {
     local zone_configs_path="${2}"
     local output_config_path="${3}"
 
-    YQ_PATH=$(which yq)
-    if [ ! "${YQ_PATH}" ]; then
-        echo "'yq' not found, please install 'yq' first, you can install from https://github.com/mikefarah/yq"
-        echo ""
-        exit 1
-    fi
+    # Drop the gcp provider (and the targets that use it) so the config can be
+    # validated without Google Cloud credentials.
+    uv run --project "$(dirname "${BASH_SOURCE[0]}")" python - \
+        "${input_config_path}" "${zone_configs_path}" "${output_config_path}" <<'PY'
+import sys
+import yaml
 
-    ${YQ_PATH} eval 'del(.providers.gcp)' "${input_config_path}" | \
-    sed "s|directory:.*$|directory: ${zone_configs_path}|" \
-        > "${output_config_path}"
+src, zone_dir, dst = sys.argv[1:]
+with open(src) as f:
+    cfg = yaml.safe_load(f)
+cfg["providers"].pop("gcp", None)
+cfg["providers"]["config"]["directory"] = zone_dir
+for zone in cfg["zones"].values():
+    zone["targets"] = [t for t in zone.get("targets", []) if t != "gcp"]
+with open(dst, "w") as f:
+    yaml.safe_dump(cfg, f)
+PY
 }
