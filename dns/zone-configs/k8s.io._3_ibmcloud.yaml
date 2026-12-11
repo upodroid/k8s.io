@@ -1,0 +1,9 @@
+# NS records must not live in the base file, see README.md.
+# https://github.com/kubernetes-sigs/cluster-api-provider-ibmcloud (@mkumatag @gyliu513)
+cluster-api-ibmcloud.sigs:
+  type: NS
+  values:
+  - dns4.p07.nsone.net.
+  - dns3.p07.nsone.net.
+  - dns1.p07.nsone.net.
+  - dns2.p07.nsone.net.

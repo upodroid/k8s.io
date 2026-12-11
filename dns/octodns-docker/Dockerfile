@@ -34,6 +34,8 @@ RUN pip install -r /requirements.txt && \
 # import ipdb ; ipdb.set_trace()
 
 ADD https://github.com/mikefarah/yq/releases/download/v4.20.2/yq_linux_amd64 /usr/local/bin/yq
-RUN chmod +x /usr/local/bin/yq
+# sha256 from the "checksums" file of the yq v4.20.2 release
+RUN echo "3fbb76eaf00c3639468eb2613a6fa21933b53744e0918c4b12cdf4e1c6788de3  /usr/local/bin/yq" | sha256sum -c - && \
+    chmod +x /usr/local/bin/yq
 
 CMD /bin/sh
