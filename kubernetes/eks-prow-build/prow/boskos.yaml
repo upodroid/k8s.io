@@ -48,6 +48,11 @@ spec:
           args:
             - --config=/etc/config/config
             - --namespace=test-pods
+            # At info level boskos logs every leased resource including its
+            # userdata, which for aws-account resources holds the account's
+            # access key and secret key. Keep those out of the pod logs (and
+            # everything that collects them) until boskos stops logging userdata.
+            - --log-level=warning
           ports:
             - containerPort: 8080
               protocol: TCP
