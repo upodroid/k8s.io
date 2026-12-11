@@ -73,7 +73,7 @@ resource "azurerm_storage_account" "k8sprowstorage" {
   location                         = var.location
   resource_group_name              = var.resource_group_name
   account_tier                     = "Standard"
-  min_tls_version                  = "TLS1_0"
+  min_tls_version                  = "TLS1_2"
   account_replication_type         = "RAGRS"
   cross_tenant_replication_enabled = true
   depends_on = [
