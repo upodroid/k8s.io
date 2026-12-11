@@ -40,7 +40,7 @@ spec:
                 done
                 sleep 100000000
               done
-          image: mirror.gcr.io/alpine:latest
+          image: mirror.gcr.io/alpine:3.24
           imagePullPolicy: IfNotPresent
           resources: {}
           securityContext:

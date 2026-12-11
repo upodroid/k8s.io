@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: atlantis
 
 resources:
-  - github.com/runatlantis/atlantis//kustomize
+  - github.com/runatlantis/atlantis//kustomize?ref=v0.50.0
   - extras.yaml
   - httproute.yaml
 
