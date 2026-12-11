@@ -95,6 +95,14 @@ resource "aws_instance" "mac_node" {
 brew install git make golang
 EOF
 
+  # Require IMDSv2 so that a request forged from a CI workload on the host
+  # cannot be used to read the instance role credentials.
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
   root_block_device {
     volume_size = 200
     volume_type = "gp3"

@@ -57,6 +57,9 @@ resource "aws_iam_role_policy" "artifacts-k8s-io-s3writer-policy" {
 
   policy = jsonencode({
     Version = "2012-10-17"
+    # Only the artifact buckets created by this configuration (see ./s3) are in
+    # scope, so the promoter cannot read or overwrite anything else in the
+    # account (e.g. the Terraform state bucket).
     Statement = [
       {
         Action = [
@@ -72,15 +75,25 @@ resource "aws_iam_role_policy" "artifacts-k8s-io-s3writer-policy" {
           "s3:GetObjectVersionForReplication",
           "s3:GetObjectVersionTagging",
           "s3:PutObject",
-
+        ]
+        Effect   = "Allow"
+        Resource = "arn:aws:s3:::${var.prefix}artifacts-k8s-io-*/*"
+      },
+      {
+        Action = [
           # Bucket permissions
           "s3:GetBucketAcl",
           "s3:GetBucketLocation",
           "s3:GetReplicationConfiguration",
-          "s3:ListAllMyBuckets",
           "s3:ListBucket",
           "s3:ListBucketVersions",
         ]
+        Effect   = "Allow"
+        Resource = "arn:aws:s3:::${var.prefix}artifacts-k8s-io-*"
+      },
+      {
+        # ListAllMyBuckets does not support resource-level permissions
+        Action   = ["s3:ListAllMyBuckets"]
         Effect   = "Allow"
         Resource = "*"
       },

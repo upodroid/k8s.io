@@ -15,7 +15,8 @@ limitations under the License.
 */
 
 module "iam_github_oidc_provider" {
-  source    = "terraform-aws-modules/iam/aws//modules/iam-github-oidc-provider"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-github-oidc-provider"
+  version = "~> 5.60"
 
   client_id_list = [
     "sts.amazonaws.com",
@@ -25,7 +26,8 @@ module "iam_github_oidc_provider" {
 }
 
 module "iam_github_oidc_role" {
-  source    = "terraform-aws-modules/iam/aws//modules/iam-github-oidc-role"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-github-oidc-role"
+  version = "~> 5.60"
 
   name = "gh-image-builder"
   subjects = ["kubernetes-sigs/cluster-api-provider-aws:*"]

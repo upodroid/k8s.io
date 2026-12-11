@@ -8,6 +8,17 @@ Resources:
     Properties:
       BucketName: eks-e2e-boskos-tfstate
       AccessControl: Private
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
       Tags:
         - Key: Boskos
           Value: Ignore
@@ -30,7 +41,6 @@ Resources:
               - Action:
                   - 's3:GetObject'
                   - 's3:PutObject'
-                  - 's3:PutObjectAcl'
                 Effect: Allow
                 Resource: !Sub 'arn:aws:s3:::${TFStateBucket}/*'
       Tags:
