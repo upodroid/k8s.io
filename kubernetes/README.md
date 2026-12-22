@@ -13,6 +13,10 @@ We use ArgoCD to manage our cluster, you can access it at argo.k8s.io, to access
 - add your github user to the `argocd` AuthorizationPolicy in this file: `kubernetes/gke-utility/argocd/extras.yaml`
 - be part of the relevant github teams listed in `kubernetes/gke-utility/argocd/argocd-cm-rbac.yaml`
 
+Apps, projects, clusters and repositories are changed in this repo, not in the UI. In the UI, SIG K8s Infra leads can sync apps, run actions such as restart, and delete pods. If you need more than that in an emergency, use `kubectl` or `argocd --core` with credentials for the `gke-utility` cluster.
+
+Apps on GKE clusters can only use the chart repositories, and on `gke-utility` only the namespaces, listed in `kubernetes/gke-utility/argocd/projects.yaml`. Add yours there when you add an app.
+
 [![App Status](https://argo.k8s.io/api/badge?name=apps&revision=true&showAppName=true)](https://argo.k8s.io/applications/apps)
 
 ## Clusters managed here

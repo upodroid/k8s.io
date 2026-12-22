@@ -4,8 +4,14 @@ metadata:
   name: argocd-rbac-cm
 data:
   policy.csv: |
-    p, role:ibm-admin, projects, *, ibm, allow
-    g, kubernetes:sig-k8s-infra-leads, role:admin
+    # Apps, projects, clusters and repositories are changed in this repo, not in the UI.
+    # Leads can read everything, sync apps, run actions such as restart, and delete pods.
+    g, role:infra-lead, role:readonly
+    p, role:infra-lead, applications, sync, */*, allow
+    p, role:infra-lead, applications, action/*, */*, allow
+    p, role:infra-lead, applications, delete/*/Pod/*/*, */*, allow
+    p, role:ibm-admin, projects, get, ibm, allow
+    g, kubernetes:sig-k8s-infra-leads, role:infra-lead
     g, kubernetes:sig-k8s-infra-community-sres, role:readonly
     g, kubernetes:sig-k8s-infra-ibm-s390x-admins, role:ibm-admin
     g, kubernetes:sig-k8s-infra-ibm-ppc64le-admins, role:ibm-admin

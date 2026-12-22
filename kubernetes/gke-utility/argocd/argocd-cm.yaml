@@ -6,6 +6,10 @@ data:
   url: https://argo.k8s.io
   dex.auth.connectorId: oauth2-proxy
   application.instanceLabelKey: infra.k8s.io/instance
+  # everyone signs in with GitHub, so the built-in admin account stays off
+  admin.enabled: "false"
+  # syncing anything other than an app's own targetRevision needs the override permission
+  application.sync.requireOverridePrivilegeForRevisionSync: "true"
   resource.compareoptions: |
     ignoreAggregatedRoles: true
   resource.customizations: |
